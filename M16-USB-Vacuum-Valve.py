@@ -2,6 +2,12 @@ import cadquery as cq
 from cq_warehouse.thread import IsoThread
 import cq_warehouse.extensions
 
+"""
+Material: Aluminum 6082-T651
+Surface: Ra 0.8
+
+"""
+
 
 cq.Workplane.tryfillet = lambda self,edge,fillet: self if fillet == 0 else self.edges(edge).fillet(fillet)
 cq.Workplane.stack = lambda self,item: self.add(
@@ -46,7 +52,7 @@ def threadedCylinder(diameter,height,pitch):
     #show_threads = 'fill'
     thread = IsoThread(diameter,pitch,height)
     core = cylinder(thread.min_radius * 2, height)
-    print(f"Die M{diameter}x{pitch} core_diameter={thread.min_radius * 2}")
+    print(f"Outer M{diameter}x{pitch} thread, {diameter}mm OD, {thread.min_radius * 2:.2f}mm ID, {pitch}mm pitch, {height}mm height")
     if show_threads == 'thread':
         return core.add(thread).combine().rotateAboutCenter([0,0,1],-90)
     elif show_threads == 'core':
@@ -63,7 +69,7 @@ def threadedTube(outer_diameter,height,inner_diameter,pitch):
     core = cylinder(outer_diameter,height).cut(
         cylinder(inner_diameter,height)
     )
-    print(f"Tap M{inner_diameter}x{pitch} drill_diameter={thread.min_radius * 2}")
+    print(f"Inner M{inner_diameter}x{pitch} thread, {inner_diameter}mm OD, {thread.min_radius * 2:.2f}mm ID, {pitch}mm pitch, {height}mm height")
     if show_threads == 'thread':
         if outer_diameter == inner_diameter:
             return thread
@@ -141,29 +147,30 @@ def roundedBox(length,width,height,corner_radius):
     return wp
     
 
-original_lip = True
-#original_lip = False
+# original_lip = True
+original_lip = False
 
 plug_thread_height = 5
 plug_cap_diameter = 26
 plug_cap_height = 3
-plug_cap_oring_outer_diameter = 22.4
-plug_cap_oring_width = 2.5
-plug_cap_oring_depth = 1.5
-plug_hex_cap_height = 6
-valve_base_height = 5
+plug_cap_oring_outer_diameter = 22
+plug_cap_oring_width = 2.3
+plug_cap_oring_depth = 1.4
+plug_hex_cap_height = 4
+valve_base_height = 7.5
 valve_base_diameter = 22
 valve_base_oring_width = 2
 valve_base_oring_depth = 0.95
 valve_base_oring_offset = 1.5
-valve_thread_height = 4 if original_lip else 4
+valve_base_oring_spacer = 1
+valve_thread_height = 4 if original_lip else 4.5
 valve_thread_diameter = 21
 valve_thread_pitch = 1
 
-valve_face_recess = 2 if original_lip else 4.5
+valve_face_recess = 2 if original_lip else 5
 valve_face_inner_diameter = 18
 valve_face_lip_thickness = 0.8
-valve_face_lip_height = 0.5 if original_lip else 1           
+valve_face_lip_height = 0.5 if original_lip else 1.5
 valve_face_thickness = 8
 
 #air_hole_face_diameter = 1
@@ -180,13 +187,16 @@ usb_hole_inner_width = 12.2
 insert_air_tube_thickness = 0.5
 insert_base_height = 2
 
+include_mag_cap = False
+#include_mag_cap = True
+
 outer_cap_diameter = 26
 outer_cap_thread_offset = 1
-outer_cap_height = 18
+outer_cap_height = 21.5 if include_mag_cap else 17.5
 outer_cap_top_thickness = 2
 outer_cap_valve_clearance = 0.3
 
-outer_cap_grip_height = 8
+outer_cap_grip_height = 9 if include_mag_cap else 7
 outer_cap_grip_diameter = 20
 outer_cap_grip_depth = 1     
 outer_cap_grip_grooves = 8
@@ -226,6 +236,14 @@ valve_base = cylinder(
         height = valve_base_oring_width
     ).translate(
         [0,0,valve_base_oring_offset]
+    )
+).cut(
+    tube(
+        outer_diameter = valve_base_diameter,
+        wall_thickness = valve_base_oring_depth,
+        height = valve_base_oring_width
+    ).translate(
+        [0,0,valve_base_oring_offset+valve_base_oring_width+valve_base_oring_spacer]
     )
 )
 valve_thread = threadedCylinder(
@@ -431,7 +449,7 @@ usbc_head_corner = 1.3
 usbc_pcb_length = 0.7
 usbc_pcb_width = 9.5
 usbc_module_height = 29.8
-usbc_board_bottom_protrusion = 4 if original_lip else 6
+usbc_board_bottom_protrusion = 4 if original_lip else 4.5
 usbc_module_mag_cap_width = 12
 usbc_module_mag_cap_height = 5.2
 
@@ -458,15 +476,14 @@ usbc_module = cq.Workplane().add(
     )
 )
 
-"""
-usbc_module = usbc_module.stack(
-    cylinder(
-        diameter = usbc_module_mag_cap_width,
-        height = usbc_module_mag_cap_height
+if include_mag_cap:
+    usbc_module = usbc_module.stack(
+        cylinder(
+            diameter = usbc_module_mag_cap_width,
+            height = usbc_module_mag_cap_height
+        )
     )
-)
-"""
-
+    
 usbc_module = usbc_module.combine().translate(
         [0,0,-1*usbc_board_bottom_protrusion]
 )
@@ -645,12 +662,13 @@ pump_adapter = cq.Workplane().add(
 
 #show_object(mold)
 
-show_object(flap, options={"color": "purple", "alpha": 0.5})
+#show_object(flap, options={"color": "purple", "alpha": 0.5})
+show_object(flap.slicex(), options={"color": "purple", "alpha": 0.5})
 #show_object(brace, options={"color": "blue", "alpha": 0.75}) 
 #show_object(magnet_array, options={"color": "lightblue", "alpha": 1}) 
 
-show_object(vacuum_valve_shell, options={"color": "grey"})
-#show_object(vacuum_valve_shell.slicex(), options={"color": "grey"})
+#show_object(vacuum_valve_shell, options={"color": "grey"})
+show_object(vacuum_valve_shell.slicex(), options={"color": "grey"})
 #show_object(outer_cap, options={"color": "lightgrey"})
 show_object(outer_cap.slicex(), options={"color": "lightgrey"})
 show_object(usbc_module, options={"color": "green", "alpha": 0.5})
